@@ -5,6 +5,13 @@
   --bad:#e5645a;--good:#38c98f;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+@font-face {
+  font-family: "FarumaCustom";
+  src: url("/fonts/Faruma-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
 @font-face{font-family:"FallbackThaana";src:url(/fonts/noto-sans-thaana-thaana-400-normal.woff2) format("woff2");font-weight:400;unicode-range:U+0780-07BF,U+060C,U+061B,U+061F}
 @font-face{font-family:"FallbackThaana";src:url(/fonts/noto-sans-thaana-thaana-700-normal.woff2) format("woff2");font-weight:700;unicode-range:U+0780-07BF,U+060C,U+061B,U+061F}
 html{font-size:18px;background:#0b1f3a}
