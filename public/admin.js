@@ -194,7 +194,7 @@
         el('button', { class: 'btn sm', onclick: async () => { try { await api(q.id ? '/quotes/' + q.id : '/quotes', q.id ? 'PUT' : 'POST', { arabic: ar.value, dhivehi: dvv.value, source: src.value }); ok('Saved'); if (!q.id) go('quotes'); } catch (e) { fail(e); } } }, 'Save'),
         q.id ? el('button', { class: 'btn red sm', onclick: async () => { await api('/quotes/' + q.id, 'DELETE'); go('quotes'); } }, 'Delete') : ''));
     };
-    panel.append(el('h2', {}, 'ދުވަހުން ދުވަހަށް ޤުއޯޓް'), el('p', { class: 'note' }, 'Quote n is shown on Ramadan day n. Please have the Dhivehi wording checked by a scholar.'), mk({}), list.map(mk));
+    panel.append(el('h2', {}, 'ދުވަހުން ދުވަހަށް ޤުއޯޓް'), el('p', { class: 'note' }, 'Quote n is shown on Ramadan day n. Please have the Dhivehi wording checked by a scholar.'), mk({}), ...list.map(mk));
   }
 
   // ---------- season / backup ----------
