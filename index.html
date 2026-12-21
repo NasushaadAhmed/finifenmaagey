@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="dv" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1f3a">
+<title>ފިނިފެންމަގޭ</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <svg class="lantern l" viewBox="0 0 40 90" aria-hidden="true"><path d="M20 0v14" stroke="#e3b23c" stroke-width="2"/><path d="M12 14h16l4 8H8z" fill="#e3b23c"/><path d="M8 22h24l-3 40H11z" fill="#0f8a64" stroke="#e3b23c" stroke-width="2"/><path d="M20 26v32M14 30l6 14-6 14M26 30l-6 14 6 14" stroke="#f4d77a" stroke-width="1" fill="none" opacity=".7"/><path d="M11 62h18l-3 8H14z" fill="#e3b23c"/></svg>
+    <svg class="lantern r" viewBox="0 0 40 90" aria-hidden="true"><path d="M20 0v14" stroke="#e3b23c" stroke-width="2"/><path d="M12 14h16l4 8H8z" fill="#e3b23c"/><path d="M8 22h24l-3 40H11z" fill="#0f8a64" stroke="#e3b23c" stroke-width="2"/><path d="M20 26v32M14 30l6 14-6 14M26 30l-6 14 6 14" stroke="#f4d77a" stroke-width="1" fill="none" opacity=".7"/><path d="M11 62h18l-3 8H14z" fill="#e3b23c"/></svg>
+    <div id="logoBox">
+      <svg class="default-logo" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="#e3b23c" stroke-width="2"/><mask id="mm"><rect width="100" height="100" fill="#fff"/><circle cx="60" cy="46" r="25" fill="#000"/></mask><circle cx="44" cy="52" r="30" fill="#f4d77a" mask="url(#mm)"/><path d="M72 36l3 7 7 .6-5.4 4.8 1.7 7.2-6.3-4-6.3 4 1.7-7.2-5.4-4.8 7-.6z" fill="#f4d77a"/></svg>
+    </div>
+    <h1 id="siteName">ފިނިފެންމަގޭ</h1>
+    <div class="sub" id="dayInfo"></div>
+  </header>
+
+  <div class="card quote" id="quoteCard">
+    <div class="badge">މިއަދުގެ ހަނދުމަފުޅު</div>
+    <div class="ar" id="qAr"></div>
+    <div class="dv" id="qDv"></div>
+    <div class="src" id="qSrc"></div>
+  </div>
+
+  <nav class="tabs">
+    <button data-tab="quiz" class="on">ސުވާލު</button>
+    <button data-tab="board">ލީޑަރބޯޑު</button>
+    <button data-tab="prize">ޖާއިޒާ</button>
+    <button data-tab="prev">ޖަވާބު</button>
+  </nav>
+
+  <section id="tab-quiz">
+    <div class="card" id="loginCard">
+      <label for="who">ތިބާގެ ނަން ހޮވާ</label>
+      <select id="who"><option value="">— ނަން ހޮވާ —</option></select>
+      <label for="pin">ތިބާގެ ޕިން (4 ނަންބަރު)</label>
+      <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="current-password" class="ltr pin" placeholder="••••">
+      <div id="loginErr" class="msg err hide"></div>
+      <button class="btn full" id="loginBtn" type="button">ވަދޭ</button>
+      <div class="note">ޕިން ލިބެނީ އެޑްމިންގެ ގާތުންނެވެ. ތިބާގެ ޕިން އެހެން މީހަކަށް ނުދެއްވާ. އެހެން މީހެއްގެ ނަމުގައި ކުޅެ ކޯފާ ޖެހުން ހުއްޓުވުމަށް މި ޕިން ބޭނުންކުރެވެއެވެ.</div>
+    </div>
+    <div class="card hide" id="meCard">
+      <div class="row" style="justify-content:space-between">
+        <div>👤 <b id="meName"></b></div>
+        <div class="row"><button class="btn ghost sm" id="logoutBtn" type="button">ބޭރުވޭ</button></div>
+      </div>
+      <details style="margin-top:8px"><summary>ޕިން ބަދަލުކުރޭ</summary>
+        <label for="oldPin">މިހާރުގެ ޕިން</label><input id="oldPin" type="password" inputmode="numeric" maxlength="4" class="ltr pin">
+        <label for="newPin">އާ ޕިން (4 ނަންބަރު)</label><input id="newPin" type="password" inputmode="numeric" maxlength="4" class="ltr pin">
+        <div id="pinMsg" class="msg hide"></div>
+        <button class="btn sm" id="pinSave" type="button" style="margin-top:10px">ސޭވްކުރޭ</button>
+      </details>
+    </div>
+    <div id="quizArea"></div>
+  </section>
+
+  <section id="tab-board" class="hide">
+    <div class="card">
+      <h2>ލީޑަރބޯޑު</h2>
+      <select id="lbRound" aria-label="ލީޑަރބޯޑު"></select>
+      <ul class="lb" id="lb"></ul>
+      <div class="note" id="lbNote"></div>
+    </div>
+  </section>
+
+  <section id="tab-prize" class="hide">
+    <div id="myPrizes"></div>
+    <div id="prizeList"></div>
+  </section>
+
+  <section id="tab-prev" class="hide">
+    <div class="card"><h2>ކުރިއަށް ދިޔަ ދުވަސްތަކުގެ ޖަވާބު</h2><div id="prevList"></div></div>
+  </section>
+
+  <footer>ހަމަ ރޭ ގަޑި 12:00 (މޯލްޑިވްސް ގަޑި) ގައި އާ ސުވާލުތައް ފެށެއެވެ.<br><a href="/admin.html" style="color:inherit">އެޑްމިން</a></footer>
+</div>
+<script src="/common.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

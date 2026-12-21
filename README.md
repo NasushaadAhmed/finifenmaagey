@@ -1,5 +1,7 @@
 # ފިނިފެންމަގޭ (Finifenmaagey) – Ramadan Quiz
 
+> **Version 2:** PIN login, weekly + grand prizes in MVR, spinning-wheel draw for ties, prize photos and automatic prize vouchers. See "Part 5" and "Upgrading" below.
+
 A real website with a database. Family members open one link, pick their name, answer the day's questions and see a live leaderboard. You manage everything from `/admin.html`.
 
 **Honest note:** this package is complete and was tested on a test server, but it is NOT online yet. It becomes a public website only after you follow the steps below (about 20 minutes, no coding).
@@ -57,6 +59,34 @@ Open `https://YOUR-LINK/admin.html` and log in.
 - **Disputed answer:** Submissions → pick the date → Review → change an answer to Correct/Wrong. The leaderboard updates at once.
 - **Results to Excel:** Leaderboard → Export. **Backup:** Season/Backup → Download backup (do this weekly).
 - **New season:** Season → type `RESET` → old data is archived (kept), leaderboard starts empty.
+
+## Part 5 – PINs, prizes, draws and vouchers (Version 2)
+
+### Upgrading an existing site (your data is kept)
+1. Upload ALL files from this folder to your GitHub repository again (drag the folders `public`, `src`, `tests` and the files `server.js`, `package.json`, `package-lock.json`, `render.yaml`, `README.md`). Same names replace the old ones.
+2. Render redeploys by itself. The database updates itself on start; nothing is erased.
+3. **Important:** right after the upgrade nobody can log in until they have a PIN. Open `/admin.html` → **ބައިވެރިން / ޕިން** → press **Generate PINs for everyone without one**. Copy the list and send each person their own PIN privately (WhatsApp one-to-one). The list is shown only once; if someone forgets, press **New PIN** next to their name.
+
+### PIN security (stops people playing as someone else)
+- Participants choose their name AND type their 4-digit PIN. After that the phone remembers them (about 45 days) until they press "ބޭރުވޭ".
+- 5 wrong PINs in a row locks that name for 30 minutes (then 12 hours, then 24 hours). The admin can press **Unlock**.
+- PINs are stored scrambled; even the admin cannot read them later. People can change their own PIN (it signs out their other devices).
+- Honest limit: a PIN protects against casual impersonation. It cannot stop someone who is *given* the PIN by its owner.
+
+### Prizes and draws (admin tab **ޖާއިޒާ / ޑރޯ**)
+1. Make sure "Ramadan day 1" is set (ޑިޒައިން tab). Press **Create the weekly rounds + grand prize**. You get 4 weeks of 7 days, a short 5th week (days 29-30) and one **Grand prize** that counts all points of the whole Ramadan. You can rename, change dates, delete or add rounds.
+2. For each round type the **cash amount in MVR** for 1st / 2nd / 3rd, optional prize text, and optionally upload a **prize photo** (PNG/JPG/WEBP, up to 3 MB). Participants see the prizes in the "ޖާއިޒާ" tab.
+3. When the round is over press **Run the draw**. The best scores win. Points of earlier weeks are NOT reset - the grand prize uses everyone's total points.
+4. **Ties:** when people have the same points for a place, a spinning wheel picks among them (the server picks the winner with secure random numbers and saves it, so refreshing cannot change it). Example: three people tied on top → wheel for 3rd, wheel for 2nd, last one is 1st. People with 0 points cannot win.
+5. Press **Open the draw page** and show it on a big screen or share your screen: it reveals 3rd → 2nd → 1st, spins the wheel where needed, shows the prize photo and winner name, and everyone can replay it later from the "ޖާއިޒާ" tab.
+6. Mistake? **Reset draw** (type RESET) deletes the result and vouchers so you can draw again. Fix any disputed answers BEFORE drawing.
+
+### Vouchers
+- Every winner automatically gets a voucher (Ramadan design: navy/emerald/gold, name, place, amount, unique code like `FNM-K7P2QX9A`, prize photo if you uploaded one).
+- The winner sees it in the "ޖާއިޒާ" tab after logging in and can download it as a picture or print it. You can also open every voucher from the admin page and send it on WhatsApp.
+- When you pay or hand over the prize, tick **Paid / given**. The voucher then shows REDEEMED, so it can't be used twice.
+- The voucher says it is a prize voucher and **not legal tender**. It is deliberately NOT styled like a banknote (copying banknote designs is illegal).
+- Please have the Dhivehi wording on the voucher and the draw page checked by a Dhivehi speaker.
 
 ## How scoring and hints work
 - MCQ: exact letter. Direct: compared with the correct answer and alternatives after removing extra spaces, punctuation, hidden direction marks, and ignoring upper/lower case. A second, more forgiving comparison also ignores Thaana vowel signs (fili), because they are hard to type on phones.

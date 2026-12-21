@@ -35,7 +35,7 @@
   document.querySelectorAll('#atabs button').forEach(b => b.addEventListener('click', () => {
     document.querySelectorAll('#atabs button').forEach(x => x.classList.toggle('on', x === b)); go(b.dataset.t);
   }));
-  function go(t) { panel.textContent = ''; ({ upload, schedule, subs, people, board, look, quotes, season })[t]().catch(fail); }
+  function go(t) { panel.textContent = ''; return ({ upload, schedule, subs, people, prizes, board, look, quotes, season })[t]().catch(fail); }
 
   // ---------- upload ----------
   async function upload() {
@@ -143,20 +143,113 @@
     box.append(el('div', { class: 'scroll' }, t));
   }
 
-  // ---------- participants ----------
-  async function people() {
+  // ---------- participants + PINs ----------
+  async function people(shownRows, shownTitle) {
     const list = await api('/participants');
     const area = el('textarea', { rows: 4, placeholder: 'One name per line' });
-    const t = el('table');
+    const pinBox = el('div');
+    const showPins = (rows, title) => {
+      pinBox.textContent = '';
+      if (!rows.length) { pinBox.append(msg('ok', 'Everyone already has a PIN.')); return; }
+      const txt = rows.map(r => `${r.name}: ${r.pin}`).join('\n');
+      const ta = el('textarea', { rows: Math.min(14, rows.length + 1), class: 'ltr', readonly: 'readonly' }); ta.value = txt;
+      pinBox.append(el('div', { class: 'card' }, el('h3', {}, title),
+        el('p', { class: 'note' }, 'These PINs are shown ONLY NOW (they are stored scrambled and can never be viewed again). Send each person their own PIN privately, not in the family group. If someone forgets, press "New PIN".'),
+        ta, el('button', { class: 'btn sm', onclick: () => { ta.select(); try { navigator.clipboard.writeText(txt); ok('Copied'); } catch (e) { document.execCommand('copy'); } } }, 'Copy')));
+      pinBox.scrollIntoView();
+    };
+    const t = el('table', {}, el('tr', {}, ['Name', 'PIN', 'Status', ''].map(h => el('th', {}, h))));
     list.forEach(p => {
       const n = el('input', { type: 'text', value: p.name });
-      t.append(el('tr', {}, el('td', {}, n), el('td', {}, p.is_active ? 'Active' : 'Inactive'), el('td', { class: 'row' },
-        el('button', { class: 'btn sm', onclick: async () => { await api('/participants/' + p.id, 'PUT', { name: n.value }); ok('Saved'); } }, 'Save name'),
-        el('button', { class: 'btn ghost sm', onclick: async () => { await api('/participants/' + p.id, 'PUT', { is_active: !p.is_active }); go('people'); } }, p.is_active ? 'Deactivate' : 'Activate'))));
+      t.append(el('tr', {}, el('td', {}, n),
+        el('td', {}, p.locked ? '🔒 Locked' : p.has_pin ? '✔ Set' : '✖ None'), el('td', {}, p.is_active ? 'Active' : 'Inactive'),
+        el('td', { class: 'row' },
+          el('button', { class: 'btn sm', onclick: async () => { try { await api('/participants/' + p.id, 'PUT', { name: n.value }); ok('Saved'); } catch (e) { fail(e); } } }, 'Save name'),
+          el('button', { class: 'btn gold sm', onclick: async () => { if (!confirm('Make a new PIN for ' + p.name + '? The old PIN stops working.')) return; try { const r = await api('/participants/' + p.id + '/pin', 'POST', {}); panel.textContent = ''; return people([r], 'New PIN for ' + p.name); } catch (e) { fail(e); } } }, p.has_pin ? 'New PIN' : 'Make PIN'),
+          p.locked ? el('button', { class: 'btn ghost sm', onclick: async () => { await api('/participants/' + p.id + '/unlock', 'POST', {}); go('people'); } }, 'Unlock') : '',
+          el('button', { class: 'btn ghost sm', onclick: async () => { await api('/participants/' + p.id, 'PUT', { is_active: !p.is_active }); go('people'); } }, p.is_active ? 'Deactivate' : 'Activate'))));
     });
-    panel.append(el('div', { class: 'card' }, el('h2', {}, 'ބައިވެރިން'), el('label', {}, 'Add names'), area,
-      el('button', { class: 'btn full', onclick: async () => { const names = area.value.split('\n').map(x => x.trim()).filter(Boolean); if (names.length) { await api('/participants', 'POST', { names }); go('people'); } } }, 'Add'),
-      el('div', { class: 'scroll', style: 'margin-top:14px' }, t)));
+    const missing = list.filter(p => p.is_active && !p.has_pin).length;
+    panel.append(el('div', { class: 'card' }, el('h2', {}, 'ބައިވެރިން'),
+      missing ? msg('err', `${missing} active participant(s) have no PIN yet, so they cannot log in. Press the button below.`) : '',
+      el('button', { class: 'btn gold', onclick: async () => { try { const r = await api('/pins/generate-missing', 'POST', {}); panel.textContent = ''; return people(r.list, 'PINs for everyone who had none'); } catch (e) { fail(e); } } }, 'Generate PINs for everyone without one')),
+      pinBox,
+      el('div', { class: 'card' }, el('label', {}, 'Add names'), area,
+        el('button', { class: 'btn full', onclick: async () => { const names = area.value.split('\n').map(x => x.trim()).filter(Boolean); if (names.length) { await api('/participants', 'POST', { names }); go('people'); } } }, 'Add'),
+        el('div', { class: 'scroll', style: 'margin-top:14px' }, t)));
+    if (shownRows) showPins(shownRows, shownTitle);
+  }
+
+  // ---------- prizes & draws ----------
+  async function prizes() {
+    const data = await api('/rounds');
+    const top = el('div', { class: 'card' }, el('h2', {}, 'ޖާއިޒާ / ޑރޯ'),
+      el('p', { class: 'note' }, 'Each round (a week, or the grand prize for the whole Ramadan) has prizes for 1st, 2nd and 3rd place. When a round has finished, press "Run the draw": the best scores win; if people are tied, a spinning wheel decides. Winners automatically get a voucher.'));
+    if (!data.rounds.length) top.append(el('button', { class: 'btn gold', onclick: async () => { try { await api('/rounds/generate', 'POST', {}); await go('prizes'); ok('Rounds created. Now set the prizes for each round.'); } catch (e) { fail(e); } } }, 'Create the weekly rounds + grand prize from the Ramadan start date'));
+    const nm = el('input', { type: 'text', placeholder: 'Round name' }), sd = el('input', { type: 'date', class: 'ltr' }), ed = el('input', { type: 'date', class: 'ltr' }), kind = el('select', {}, el('option', { value: 'weekly' }, 'Weekly (points in these dates)'), el('option', { value: 'grand' }, 'Grand (all points of the season)'));
+    top.append(el('details', { style: 'margin-top:10px' }, el('summary', {}, 'Add a round by hand'), nm, kind, el('label', {}, 'Start date'), sd, el('label', {}, 'End date'), ed,
+      el('button', { class: 'btn sm', style: 'margin-top:10px', onclick: async () => { try { await api('/rounds', 'POST', { name: nm.value, kind: kind.value, start_date: sd.value, end_date: ed.value }); go('prizes'); } catch (e) { fail(e); } } }, 'Add round')));
+    panel.append(top);
+
+    data.rounds.forEach(r => {
+      const drawn = r.status === 'drawn', finished = r.end_date < data.today;
+      const card = el('div', { class: 'card' });
+      card.append(el('h3', {}, `${r.kind === 'grand' ? '🏆 ' : '🗓 '}${r.name}`),
+        el('div', { class: 'note' }, `${r.kind === 'grand' ? 'All points · ends' : r.start_date + ' → '} ${r.end_date} · ` + (drawn ? '✅ Drawn' : finished ? '⏳ Finished, ready to draw' : '▶ Running')));
+      // prizes
+      const grid = el('div', { class: 'scroll' });
+      const pt = el('table', {}, el('tr', {}, ['Place', 'Cash (MVR)', 'Prize text', 'Photo', ''].map(h => el('th', {}, h))));
+      r.prizes.forEach(pz => {
+        const amt = el('input', { type: 'number', min: 0, value: pz.amount_mvr == null ? '' : pz.amount_mvr, class: 'ltr', style: 'width:110px' });
+        const ttl = el('input', { type: 'text', value: pz.title || '', placeholder: 'e.g. Smart watch' });
+        const file = el('input', { type: 'file', accept: '.png,.jpg,.jpeg,.webp' });
+        pt.append(el('tr', {}, el('td', {}, pz.place === 1 ? '🥇 1' : pz.place === 2 ? '🥈 2' : '🥉 3'), el('td', {}, amt), el('td', {}, ttl),
+          el('td', {}, pz.has_image ? el('img', { src: `/api/prize-image/${r.id}/${pz.place}?t=${Date.now()}`, style: 'width:60px;height:60px;object-fit:cover;border-radius:8px;display:block;margin-bottom:4px' }) : 'none', file),
+          el('td', { class: 'row' },
+            el('button', { class: 'btn sm', onclick: async () => {
+              try { await api(`/rounds/${r.id}/prizes/${pz.place}`, 'PUT', { amount_mvr: amt.value, title: ttl.value });
+                if (file.files[0]) { const fd = new FormData(); fd.append('file', file.files[0]); await api(`/rounds/${r.id}/prizes/${pz.place}/image`, 'POST', fd, true); }
+                await go('prizes'); ok('Saved'); } catch (e) { fail(e); } } }, 'Save'),
+            pz.has_image ? el('button', { class: 'btn ghost sm', onclick: async () => { await api(`/rounds/${r.id}/prizes/${pz.place}/image`, 'DELETE'); go('prizes'); } }, 'Remove photo') : '')));
+      });
+      grid.append(pt); card.append(grid);
+      // standings / plan
+      const st = el('div');
+      const actions = el('div', { class: 'row', style: 'margin-top:10px' });
+      actions.append(el('button', { class: 'btn ghost sm', onclick: async () => {
+        const s = await api(`/rounds/${r.id}/standings`); st.textContent = '';
+        if (!s.standings.length) { st.append(msg('err', 'Nobody has points in this round yet.')); return; }
+        const t = el('table', {}, el('tr', {}, ['#', 'Name', 'Points'].map(h => el('th', {}, h))));
+        s.standings.forEach((x, i) => t.append(el('tr', {}, el('td', {}, i + 1), el('td', {}, x.name), el('td', {}, x.total))));
+        st.append(el('div', { class: 'scroll' }, t), el('p', { class: 'note' }, s.plan.map(p => p.method === 'wheel' ? `Place ${p.place}: WHEEL between ${p.candidates.join('، ')}` : `Place ${p.place}: ${p.candidates[0]}`).join(' · ')));
+      } }, 'Show standings / ties'));
+      if (!drawn) actions.append(el('button', { class: 'btn gold sm', onclick: async () => {
+        if (!confirm('Run the draw for "' + r.name + '"? Winners and vouchers are created now.')) return;
+        try { await api(`/rounds/${r.id}/draw`, 'POST', {}); await go('prizes'); ok('Draw complete'); }
+        catch (e) { if (e.code === 'not_finished' && confirm(e.message + ' Draw anyway?')) { try { await api(`/rounds/${r.id}/draw`, 'POST', { force: true }); await go('prizes'); ok('Draw complete'); } catch (e2) { fail(e2); } } else fail(e); }
+      } }, 'Run the draw'));
+      if (drawn) {
+        actions.append(el('a', { class: 'btn sm', href: '/draw.html?round=' + r.id, target: '_blank' }, '🎡 Open the draw page (spinning wheel)'),
+          el('button', { class: 'btn red sm', onclick: async () => { const c = prompt('This deletes the winners and vouchers so you can draw again. Type RESET to confirm.'); if (c === 'RESET') { try { await api(`/rounds/${r.id}/reset-draw`, 'POST', { confirm: 'RESET' }); go('prizes'); } catch (e) { fail(e); } } } }, 'Reset draw'));
+      }
+      actions.append(el('button', { class: 'btn red sm', onclick: async () => {
+        if (!confirm('Delete round "' + r.name + '"?')) return;
+        try { await api('/rounds/' + r.id, 'DELETE'); go('prizes'); } catch (e) { if (e.code === 'drawn' && confirm(e.message + ' Delete anyway?')) { await api('/rounds/' + r.id + '?force=yes', 'DELETE'); go('prizes'); } else fail(e); }
+      } }, 'Delete round'));
+      card.append(actions, st);
+      // results
+      if (drawn) {
+        const rt = el('table', {}, el('tr', {}, ['Place', 'Winner', 'Points', 'How', 'Voucher', 'Paid / given'].map(h => el('th', {}, h))));
+        r.results.forEach(x => {
+          const cb = el('input', { type: 'checkbox', checked: x.redeemed });
+          cb.addEventListener('change', async () => { try { await api(`/rounds/${r.id}/results/${x.place}/redeemed`, 'PUT', { redeemed: cb.checked }); ok(cb.checked ? 'Marked as given' : 'Unmarked'); } catch (e) { fail(e); } });
+          rt.append(el('tr', {}, el('td', {}, x.place), el('td', {}, x.name), el('td', {}, x.score), el('td', {}, x.method === 'wheel' ? '🎡 wheel' : 'score'),
+            el('td', { class: 'ltr' }, el('a', { href: '/voucher.html?code=' + x.code, target: '_blank', style: 'color:var(--gold2)' }, x.code)), el('td', {}, cb)));
+        });
+        card.append(el('h3', { style: 'margin-top:14px' }, 'Winners'), el('div', { class: 'scroll' }, rt), el('p', { class: 'note' }, 'Winners see their own voucher in the "ޖާއިޒާ" tab after logging in. You can also open a voucher here, download it as a picture and send it on WhatsApp. Tick "Paid / given" once you hand over the prize; the voucher then shows REDEEMED.'));
+      }
+      panel.append(card);
+    });
   }
 
   // ---------- leaderboard ----------

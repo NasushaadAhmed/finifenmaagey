@@ -10,6 +10,8 @@ const T = require('./src/time');
 const { isCorrect } = require('./src/scoring');
 const X = require('./src/excel');
 const auth = require('./src/auth');
+const PIN = require('./src/pin');
+const D = require('./src/draw');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -33,6 +35,12 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 6 *
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 const MSG = {
+  needLogin: 'ފުރަތަމަ ނަމާއި ޕިން ޖަހައިގެން ވަދެއްވާ.',
+  wrongPin: 'ޕިން ރަނގަޅެއް ނޫން.',
+  noPin: 'މި ނަމަށް އަދި ޕިން ނެތެވެ. އެޑްމިންގެ ގާތުން ޕިން ހޯއްދަވާ.',
+  locked: m => `ގިނަ ފަހަރު ގޯސް ޕިން ޖަހާފައި ވާތީ ${m} މިނިޓް ފަހުން އަލުން މަސައްކަތްކުރައްވާ.`,
+  badPinFormat: 'ޕިން އަކީ 4 ނަންބަރެވެ.',
+  noVoucher: 'ވައުޗަރު ނުފެނުނެވެ.',
   generic: 'މައްސަލައެއް ދިމާވެއްޖެ. އަލުން މަސައްކަތްކުރައްވާ.',
   noQuiz: 'މިއަދަށް ސުވާލެއް ނެތެވެ.',
   already: 'މިދުވަހުގެ ސުވާލުތަކަށް މި ނަމުން ޖަވާބު ހުށަހަޅާފައިވެއެވެ.',
@@ -50,17 +58,18 @@ async function todaysQuestions() {
   return r.rows;
 }
 
-async function leaderboard(seasonId) {
+async function leaderboard(seasonId, range = {}) {
   const r = await pool.query(
     `SELECT p.id, p.name,
             COALESCE(SUM(a.points_awarded),0)::int AS total,
             COUNT(DISTINCT s.id)::int AS rounds
        FROM participants p
        LEFT JOIN submissions s ON s.participant_id = p.id AND s.season_id = $1
+                              AND ($2::date IS NULL OR s.quiz_date >= $2::date) AND ($3::date IS NULL OR s.quiz_date <= $3::date)
        LEFT JOIN answers a ON a.submission_id = s.id
       WHERE p.is_active OR s.id IS NOT NULL
       GROUP BY p.id, p.name
-     ORDER BY total DESC, rounds DESC, p.name ASC`, [seasonId]);
+     ORDER BY total DESC, rounds DESC, p.name ASC`, [seasonId, range.start || null, range.end || null]);
   let rank = 0, prev = null;
   return r.rows.map((x, i) => {
     if (prev === null || x.total !== prev) { rank = i + 1; prev = x.total; }
@@ -77,6 +86,54 @@ async function rescoreQuestion(client, qid) {
     await client.query('UPDATE answers SET is_correct=$1, points_awarded=$2 WHERE id=$3', [ok, ok ? q.points : 0, row.id]);
   }
 }
+
+// ---------- participant login (name + PIN) ----------
+const requireUser = wrap(async (req, res, next) => {
+  const s = auth.readUser(req);
+  const deny = () => { auth.clearUserSession(res); return res.status(401).json({ error: MSG.needLogin, code: 'login' }); };
+  if (!s) return deny();
+  const p = (await pool.query('SELECT id, name, token_ver FROM participants WHERE id=$1 AND is_active', [s.pid])).rows[0];
+  if (!p || p.token_ver !== s.ver) return deny();
+  if (!['GET', 'HEAD'].includes(req.method) && req.headers['x-requested-with'] !== 'fin') return res.status(403).json({ error: 'Blocked' });
+  req.user = p;
+  next();
+});
+const loginIpLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 80, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many attempts. Wait a few minutes.' } });
+
+app.post('/api/login', loginIpLimiter, wrap(async (req, res) => {
+  const pid = Number((req.body || {}).participantId);
+  const pin = PIN.normPin((req.body || {}).pin);
+  const p = (await pool.query('SELECT * FROM participants WHERE id=$1 AND is_active', [pid])).rows[0];
+  if (!p) return res.status(404).json({ error: MSG.noName });
+  if (p.locked_until && new Date(p.locked_until) > new Date()) {
+    const mins = Math.max(1, Math.ceil((new Date(p.locked_until) - Date.now()) / 60000));
+    return res.status(429).json({ error: MSG.locked(mins), code: 'locked' });
+  }
+  if (!p.pin_hash) return res.status(403).json({ error: MSG.noPin, code: 'nopin' });
+  const good = pin && await PIN.verifyPin(pin, p.pin_hash, p.pin_salt);
+  if (!good) {
+    const fails = p.pin_fails + 1;
+    const lock = PIN.lockMinutes(fails);
+    await pool.query("UPDATE participants SET pin_fails=$1, locked_until = CASE WHEN $2::int > 0 THEN now() + ($2::int * interval '1 minute') ELSE NULL END WHERE id=$3", [fails, lock, p.id]);
+    if (lock) return res.status(429).json({ error: MSG.locked(lock), code: 'locked' });
+    return res.status(401).json({ error: MSG.wrongPin, code: 'wrongpin' });
+  }
+  await pool.query('UPDATE participants SET pin_fails=0, locked_until=NULL WHERE id=$1', [p.id]);
+  auth.setUserSession(res, p.id, p.token_ver);
+  res.json({ ok: true, id: p.id, name: p.name });
+}));
+app.post('/api/logout', (req, res) => { auth.clearUserSession(res); res.json({ ok: true }); });
+app.get('/api/me', requireUser, (req, res) => { res.set('Cache-Control', 'no-store'); res.json({ id: req.user.id, name: req.user.name }); });
+app.post('/api/me/pin', requireUser, wrap(async (req, res) => {
+  const oldPin = PIN.normPin((req.body || {}).oldPin), newPin = PIN.normPin((req.body || {}).newPin);
+  if (!newPin) return res.status(400).json({ error: MSG.badPinFormat });
+  const p = (await pool.query('SELECT * FROM participants WHERE id=$1', [req.user.id])).rows[0];
+  if (!oldPin || !(await PIN.verifyPin(oldPin, p.pin_hash, p.pin_salt))) return res.status(401).json({ error: MSG.wrongPin });
+  const { hash, salt } = await PIN.hashPin(newPin);
+  const r = await pool.query('UPDATE participants SET pin_hash=$1, pin_salt=$2, token_ver=token_ver+1, pin_fails=0, locked_until=NULL WHERE id=$3 RETURNING token_ver', [hash, salt, p.id]);
+  auth.setUserSession(res, p.id, r.rows[0].token_ver); // other devices are signed out
+  res.json({ ok: true });
+}));
 
 // ---------- public API ----------
 app.get('/api/config', wrap(async (req, res) => {
@@ -106,10 +163,8 @@ app.get('/api/participants', wrap(async (req, res) => {
   res.json(r.rows);
 }));
 
-app.get('/api/quiz', wrap(async (req, res) => {
-  const pid = Number(req.query.participantId);
-  const p = (await pool.query('SELECT id FROM participants WHERE id=$1 AND is_active', [pid])).rows[0];
-  if (!p) return res.status(404).json({ error: MSG.noName });
+app.get('/api/quiz', requireUser, wrap(async (req, res) => {
+  const pid = req.user.id;
   const qs = await todaysQuestions();
   res.set('Cache-Control', 'no-store');
   if (!qs.length) return res.json({ available: false, date: T.mvToday(), message: MSG.noQuiz });
@@ -132,15 +187,15 @@ app.get('/api/quiz', wrap(async (req, res) => {
   });
 }));
 
-app.post('/api/hint', wrap(async (req, res) => {
-  const { participantId, questionId, count } = req.body || {};
+app.post('/api/hint', requireUser, wrap(async (req, res) => {
+  const { questionId, count } = req.body || {};
   const s = await getSettings();
   const target = Number(s.salawath_target) || 10;
   if (!Number.isInteger(count) || count < target) return res.status(403).json({ error: MSG.hintLocked });
   const qs = await todaysQuestions();
   const q = qs.find(x => x.id === Number(questionId));
-  const p = (await pool.query('SELECT id FROM participants WHERE id=$1 AND is_active', [Number(participantId)])).rows[0];
-  if (!q || !p) return res.status(404).json({ error: MSG.noName });
+  const p = { id: req.user.id };
+  if (!q) return res.status(404).json({ error: MSG.noName });
   const season = await activeSeasonId();
   const done = (await pool.query('SELECT 1 FROM submissions WHERE season_id=$1 AND participant_id=$2 AND quiz_date=$3', [season, p.id, T.mvToday()])).rowCount;
   if (done) return res.status(409).json({ error: MSG.already });
@@ -149,10 +204,9 @@ app.post('/api/hint', wrap(async (req, res) => {
   res.json({ hint: q.hint });
 }));
 
-app.post('/api/submit', wrap(async (req, res) => {
-  const { participantId, answers } = req.body || {};
-  const p = (await pool.query('SELECT id FROM participants WHERE id=$1 AND is_active', [Number(participantId)])).rows[0];
-  if (!p) return res.status(404).json({ error: MSG.noName });
+app.post('/api/submit', requireUser, wrap(async (req, res) => {
+  const { answers } = req.body || {};
+  const p = { id: req.user.id };
   const qs = await todaysQuestions();
   if (!qs.length) return res.status(404).json({ error: MSG.noQuiz });
   if (!answers || typeof answers !== 'object') return res.status(400).json({ error: MSG.all });
@@ -204,9 +258,76 @@ app.get('/api/previous', wrap(async (req, res) => {
 
 app.get('/api/leaderboard', wrap(async (req, res) => {
   const season = await activeSeasonId();
-  const lb = await leaderboard(season);
+  let range = {};
+  if (req.query.round) {
+    const rd = (await pool.query('SELECT * FROM rounds WHERE id=$1 AND season_id=$2', [Number(req.query.round), season])).rows[0];
+    if (!rd) return res.status(404).json({ error: 'Not found' });
+    if (rd.kind === 'weekly') range = { start: rd.start_date, end: rd.end_date };
+  }
+  const lb = await leaderboard(season, range);
   res.set('Cache-Control', 'no-store');
   res.json(lb.map(({ id, ...rest }) => rest)); // no ids, no answers
+}));
+
+// ---------- public: rounds, prizes, draws, vouchers ----------
+app.get('/api/rounds', wrap(async (req, res) => {
+  const season = await activeSeasonId();
+  const rounds = (await pool.query('SELECT * FROM rounds WHERE season_id=$1 ORDER BY (kind <> \'weekly\'), start_date, id', [season])).rows;
+  const ids = rounds.map(r => r.id);
+  const prizes = (await pool.query('SELECT round_id, place, amount_mvr, title, (image IS NOT NULL) AS has_image FROM prizes WHERE round_id = ANY($1) ORDER BY place', [ids])).rows;
+  const wins = (await pool.query('SELECT d.round_id, d.place, d.score, d.method, p.name FROM draw_results d JOIN participants p ON p.id=d.participant_id WHERE d.round_id = ANY($1) ORDER BY d.place', [ids])).rows;
+  res.set('Cache-Control', 'no-store');
+  res.json({ today: T.mvToday(), rounds: rounds.map(r => ({
+    id: r.id, kind: r.kind, name: r.name, start: r.start_date, end: r.end_date, status: r.status,
+    prizes: prizes.filter(x => x.round_id === r.id).map(x => ({ place: x.place, amount: x.amount_mvr, title: x.title, hasImage: x.has_image })),
+    winners: wins.filter(x => x.round_id === r.id).map(x => ({ place: x.place, name: x.name, score: x.score, method: x.method })),
+  })) });
+}));
+
+app.get('/api/rounds/:id/draw', wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  const r = (await pool.query("SELECT id, name, kind FROM rounds WHERE id=$1 AND status='drawn'", [id])).rows[0];
+  if (!r) return res.status(404).json({ error: 'ޑރޯ އަދި ނުކުރެވެ.' });
+  const steps = (await pool.query(
+    `SELECT d.place, d.method, d.candidates, d.winner_index, d.score, p.name, pr.amount_mvr, pr.title, (pr.image IS NOT NULL) AS has_image
+       FROM draw_results d JOIN participants p ON p.id=d.participant_id
+       LEFT JOIN prizes pr ON pr.round_id=d.round_id AND pr.place=d.place
+      WHERE d.round_id=$1 ORDER BY d.place DESC`, [id])).rows;
+  res.set('Cache-Control', 'no-store');
+  res.json({ round: r, steps: steps.map(s => ({ place: s.place, method: s.method, candidates: s.candidates, winnerIndex: s.winner_index, score: s.score, name: s.name,
+    prize: { amount: s.amount_mvr, title: s.title, hasImage: s.has_image } })) });
+}));
+
+app.get('/api/prize-image/:round/:place', wrap(async (req, res) => {
+  const r = await pool.query('SELECT image, image_mime FROM prizes WHERE round_id=$1 AND place=$2 AND image IS NOT NULL', [Number(req.params.round), Number(req.params.place)]);
+  if (!r.rowCount) return res.status(404).end();
+  res.set('Content-Type', r.rows[0].image_mime);
+  res.set('Cache-Control', 'public, max-age=300');
+  res.set('Content-Security-Policy', "default-src 'none'; sandbox");
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.send(r.rows[0].image);
+}));
+
+app.get('/api/me/prizes', requireUser, wrap(async (req, res) => {
+  const r = await pool.query(
+    `SELECT d.voucher_code, d.place, d.redeemed_at, r.name AS round_name, pr.amount_mvr, pr.title
+       FROM draw_results d JOIN rounds r ON r.id=d.round_id LEFT JOIN prizes pr ON pr.round_id=d.round_id AND pr.place=d.place
+      WHERE d.participant_id=$1 ORDER BY r.start_date, d.place`, [req.user.id]);
+  res.set('Cache-Control', 'no-store');
+  res.json(r.rows.map(x => ({ code: x.voucher_code, place: x.place, roundName: x.round_name, amount: x.amount_mvr, title: x.title, redeemed: !!x.redeemed_at })));
+}));
+
+app.get('/api/voucher/:code', wrap(async (req, res) => {
+  const code = String(req.params.code || '').toUpperCase();
+  if (!/^FNM-[A-Z0-9]{8}$/.test(code)) return res.status(404).json({ error: MSG.noVoucher });
+  const r = (await pool.query(
+    `SELECT d.voucher_code, d.place, d.redeemed_at, p.name, r.id AS round_id, r.name AS round_name, r.kind, r.drawn_at, pr.amount_mvr, pr.title, (pr.image IS NOT NULL) AS has_image
+       FROM draw_results d JOIN participants p ON p.id=d.participant_id JOIN rounds r ON r.id=d.round_id
+       LEFT JOIN prizes pr ON pr.round_id=d.round_id AND pr.place=d.place WHERE d.voucher_code=$1`, [code])).rows[0];
+  if (!r) return res.status(404).json({ error: MSG.noVoucher });
+  res.set('Cache-Control', 'no-store');
+  res.json({ code: r.voucher_code, name: r.name, roundId: r.round_id, roundName: r.round_name, kind: r.kind, place: r.place, amountMvr: r.amount_mvr, title: r.title,
+    hasImage: r.has_image, drawnAt: r.drawn_at, redeemed: !!r.redeemed_at });
 }));
 
 function serveFile(kind) {
@@ -239,7 +360,7 @@ admin.get('/me', (req, res) => res.json({ ok: true }));
 
 // participants
 admin.get('/participants', wrap(async (req, res) => {
-  res.json((await pool.query('SELECT id, name, is_active FROM participants ORDER BY is_active DESC, name')).rows);
+  res.json((await pool.query('SELECT id, name, is_active, (pin_hash IS NOT NULL) AS has_pin, (locked_until IS NOT NULL AND locked_until > now()) AS locked FROM participants ORDER BY is_active DESC, name')).rows);
 }));
 admin.post('/participants', wrap(async (req, res) => {
   const names = (Array.isArray(req.body.names) ? req.body.names : [req.body.name]).map(x => String(x || '').trim()).filter(Boolean);
@@ -466,9 +587,11 @@ admin.get('/export', wrap(async (req, res) => {
 }));
 admin.get('/backup', wrap(async (req, res) => {
   const out = { exported_at: new Date().toISOString() };
-  for (const t of ['settings', 'seasons', 'participants', 'questions', 'submissions', 'answers', 'hint_unlocks', 'quotes']) {
+  for (const t of ['settings', 'seasons', 'questions', 'submissions', 'answers', 'hint_unlocks', 'quotes', 'rounds', 'draw_results']) {
     out[t] = (await pool.query(`SELECT * FROM ${t}`)).rows;
   }
+  out.participants = (await pool.query('SELECT id, name, is_active, created_at FROM participants')).rows; // PIN hashes are never exported
+  out.prizes = (await pool.query('SELECT round_id, place, amount_mvr, title, (image IS NOT NULL) AS has_image FROM prizes')).rows;
   out.files = (await pool.query('SELECT kind, mime, filename, encode(data, \'base64\') AS data_base64 FROM files')).rows;
   res.set('Content-Disposition', `attachment; filename="finifenmaagey-backup-${T.mvToday()}.json"`);
   res.json(out);
@@ -530,9 +653,176 @@ admin.delete('/quotes/:id', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// ---------- admin: PINs ----------
+async function setPin(id, pin) {
+  const { hash, salt } = await PIN.hashPin(pin);
+  await pool.query('UPDATE participants SET pin_hash=$1, pin_salt=$2, pin_fails=0, locked_until=NULL, token_ver=token_ver+1 WHERE id=$3', [hash, salt, id]);
+}
+admin.post('/participants/:id/pin', wrap(async (req, res) => {
+  const p = (await pool.query('SELECT id, name FROM participants WHERE id=$1', [Number(req.params.id)])).rows[0];
+  if (!p) return res.status(404).json({ error: 'Not found' });
+  const wanted = (req.body || {}).pin;
+  const pin = wanted ? PIN.normPin(wanted) : PIN.randomPin();
+  if (!pin) return res.status(400).json({ error: MSG.badPinFormat });
+  await setPin(p.id, pin);
+  res.json({ name: p.name, pin }); // shown once; only a scrambled hash is stored
+}));
+admin.post('/pins/generate-missing', wrap(async (req, res) => {
+  const rows = (await pool.query('SELECT id, name FROM participants WHERE is_active AND pin_hash IS NULL ORDER BY name')).rows;
+  const list = [];
+  for (const p of rows) { const pin = PIN.randomPin(); await setPin(p.id, pin); list.push({ id: p.id, name: p.name, pin }); }
+  res.json({ list });
+}));
+admin.post('/participants/:id/unlock', wrap(async (req, res) => {
+  await pool.query('UPDATE participants SET pin_fails=0, locked_until=NULL WHERE id=$1', [Number(req.params.id)]);
+  res.json({ ok: true });
+}));
+
+// ---------- admin: rounds, prizes, draws ----------
+async function getRound(id) {
+  return (await pool.query('SELECT * FROM rounds WHERE id=$1 AND season_id=$2', [id, await activeSeasonId()])).rows[0];
+}
+async function roundStandings(seasonId, r) {
+  const params = [seasonId];
+  let cond = '';
+  if (r.kind !== 'grand') { cond = 'AND s.quiz_date >= $2::date AND s.quiz_date <= $3::date'; params.push(r.start_date, r.end_date); }
+  return (await pool.query(
+    `SELECT p.id, p.name, COALESCE(SUM(a.points_awarded),0)::int AS total
+       FROM participants p JOIN submissions s ON s.participant_id=p.id AND s.season_id=$1 ${cond}
+       JOIN answers a ON a.submission_id=s.id
+      GROUP BY p.id, p.name HAVING COALESCE(SUM(a.points_awarded),0) > 0
+      ORDER BY total DESC, p.name ASC`, params)).rows;
+}
+function cleanRound(b) {
+  const name = String(b.name || '').trim().slice(0, 80);
+  if (!name) return { error: 'Name is empty' };
+  if (!T.isValidDate(b.start_date) || !T.isValidDate(b.end_date)) return { error: 'Dates must look like 2027-02-18' };
+  if (b.start_date > b.end_date) return { error: 'The start date is after the end date' };
+  return { kind: b.kind === 'grand' ? 'grand' : 'weekly', name, start: b.start_date, end: b.end_date };
+}
+
+admin.get('/rounds', wrap(async (req, res) => {
+  const season = await activeSeasonId();
+  const rounds = (await pool.query('SELECT * FROM rounds WHERE season_id=$1 ORDER BY (kind <> \'weekly\'), start_date, id', [season])).rows;
+  const ids = rounds.map(r => r.id);
+  const prizes = (await pool.query('SELECT round_id, place, amount_mvr, title, (image IS NOT NULL) AS has_image FROM prizes WHERE round_id = ANY($1)', [ids])).rows;
+  const results = (await pool.query('SELECT d.round_id, d.place, d.score, d.method, d.voucher_code, d.redeemed_at, p.name FROM draw_results d JOIN participants p ON p.id=d.participant_id WHERE d.round_id = ANY($1) ORDER BY d.place', [ids])).rows;
+  res.json({ today: T.mvToday(), rounds: rounds.map(r => ({
+    ...r,
+    prizes: [1, 2, 3].map(pl => { const x = prizes.find(z => z.round_id === r.id && z.place === pl); return { place: pl, amount_mvr: x ? x.amount_mvr : null, title: x ? x.title : null, has_image: x ? x.has_image : false }; }),
+    results: results.filter(z => z.round_id === r.id).map(z => ({ place: z.place, name: z.name, score: z.score, method: z.method, code: z.voucher_code, redeemed: !!z.redeemed_at })),
+  })) });
+}));
+admin.post('/rounds/generate', wrap(async (req, res) => {
+  const s = await getSettings();
+  if (!T.isValidDate(s.ramadan_start)) return res.status(400).json({ error: 'Set "Ramadan day 1" in the settings tab first.' });
+  const season = await activeSeasonId();
+  if ((await pool.query('SELECT 1 FROM rounds WHERE season_id=$1', [season])).rowCount) return res.status(409).json({ error: 'Rounds already exist. Edit or delete them instead.' });
+  const names = ['ފުރަތަމަ ހަފްތާ', 'ދެވަނަ ހަފްތާ', 'ތިންވަނަ ހަފްތާ', 'ހަތަރުވަނަ ހަފްތާ'];
+  const defs = names.map((n, i) => ['weekly', n, T.addDays(s.ramadan_start, i * 7), T.addDays(s.ramadan_start, i * 7 + 6)]);
+  defs.push(['weekly', 'ފަސްވަނަ ހަފްތާ', T.addDays(s.ramadan_start, 28), T.addDays(s.ramadan_start, 29)]);
+  defs.push(['grand', 'ބޮޑު ޖާއިޒާ (މުޅި ރަމަޟާން)', s.ramadan_start, T.addDays(s.ramadan_start, 29)]);
+  for (const d of defs) await pool.query('INSERT INTO rounds (season_id, kind, name, start_date, end_date) VALUES ($1,$2,$3,$4,$5)', [season, ...d]);
+  res.json({ ok: true, created: defs.length });
+}));
+admin.post('/rounds', wrap(async (req, res) => {
+  const c = cleanRound(req.body || {});
+  if (c.error) return res.status(400).json({ error: c.error });
+  await pool.query('INSERT INTO rounds (season_id, kind, name, start_date, end_date) VALUES ($1,$2,$3,$4,$5)', [await activeSeasonId(), c.kind, c.name, c.start, c.end]);
+  res.json({ ok: true });
+}));
+admin.put('/rounds/:id', wrap(async (req, res) => {
+  const r = await getRound(Number(req.params.id));
+  if (!r) return res.status(404).json({ error: 'Not found' });
+  if (r.status === 'drawn') return res.status(409).json({ error: 'This round is already drawn. Reset the draw first.' });
+  const c = cleanRound({ kind: r.kind, ...req.body });
+  if (c.error) return res.status(400).json({ error: c.error });
+  await pool.query('UPDATE rounds SET name=$1, start_date=$2, end_date=$3 WHERE id=$4', [c.name, c.start, c.end, r.id]);
+  res.json({ ok: true });
+}));
+admin.delete('/rounds/:id', wrap(async (req, res) => {
+  const r = await getRound(Number(req.params.id));
+  if (!r) return res.status(404).json({ error: 'Not found' });
+  if (r.status === 'drawn' && req.query.force !== 'yes') return res.status(409).json({ error: 'This round was already drawn. Deleting removes the winners and vouchers.', code: 'drawn' });
+  await pool.query('DELETE FROM rounds WHERE id=$1', [r.id]);
+  res.json({ ok: true });
+}));
+
+admin.put('/rounds/:id/prizes/:place', wrap(async (req, res) => {
+  const r = await getRound(Number(req.params.id)); const place = Number(req.params.place);
+  if (!r || ![1, 2, 3].includes(place)) return res.status(404).json({ error: 'Not found' });
+  const b = req.body || {};
+  const raw = b.amount_mvr === '' || b.amount_mvr === null || b.amount_mvr === undefined ? null : Number(b.amount_mvr);
+  if (raw !== null && !(Number.isInteger(raw) && raw >= 0 && raw <= 10000000)) return res.status(400).json({ error: 'Amount must be a whole number in MVR' });
+  const title = String(b.title || '').trim().slice(0, 120) || null;
+  await pool.query('INSERT INTO prizes (round_id, place, amount_mvr, title) VALUES ($1,$2,$3,$4) ON CONFLICT (round_id, place) DO UPDATE SET amount_mvr=EXCLUDED.amount_mvr, title=EXCLUDED.title', [r.id, place, raw, title]);
+  res.json({ ok: true });
+}));
+admin.post('/rounds/:id/prizes/:place/image', upload.single('file'), wrap(async (req, res) => {
+  const r = await getRound(Number(req.params.id)); const place = Number(req.params.place);
+  if (!r || ![1, 2, 3].includes(place)) return res.status(404).json({ error: 'Not found' });
+  const f = req.file;
+  if (!f) return res.status(400).json({ error: 'No file received' });
+  if (f.size > 3 * 1024 * 1024) return res.status(400).json({ error: 'Image is too big (max 3 MB)' });
+  const h = f.buffer.subarray(0, 4).toString('hex');
+  const mime = h === '89504e47' ? 'image/png' : h.startsWith('ffd8ff') ? 'image/jpeg' : (f.buffer.subarray(0, 4).toString() === 'RIFF' && f.buffer.subarray(8, 12).toString() === 'WEBP') ? 'image/webp' : null;
+  if (!mime) return res.status(400).json({ error: 'Prize image must be PNG, JPG or WEBP' });
+  await pool.query('INSERT INTO prizes (round_id, place, image, image_mime) VALUES ($1,$2,$3,$4) ON CONFLICT (round_id, place) DO UPDATE SET image=EXCLUDED.image, image_mime=EXCLUDED.image_mime', [r.id, place, f.buffer, mime]);
+  res.json({ ok: true });
+}));
+admin.delete('/rounds/:id/prizes/:place/image', wrap(async (req, res) => {
+  await pool.query('UPDATE prizes SET image=NULL, image_mime=NULL WHERE round_id=$1 AND place=$2', [Number(req.params.id), Number(req.params.place)]);
+  res.json({ ok: true });
+}));
+
+admin.get('/rounds/:id/standings', wrap(async (req, res) => {
+  const r = await getRound(Number(req.params.id));
+  if (!r) return res.status(404).json({ error: 'Not found' });
+  const st = await roundStandings(r.season_id, r);
+  const plan = st.length ? D.planDraw(st, () => 0).reverse().map(s => ({ place: s.place, method: s.method, candidates: s.candidates })) : [];
+  res.json({ standings: st.map(x => ({ name: x.name, total: x.total })), plan });
+}));
+admin.post('/rounds/:id/draw', wrap(async (req, res) => {
+  const r = await getRound(Number(req.params.id));
+  if (!r) return res.status(404).json({ error: 'Not found' });
+  if (r.status === 'drawn') return res.status(409).json({ error: 'Already drawn. Reset the draw first if you really need to redo it.' });
+  if (r.end_date >= T.mvToday() && !(req.body || {}).force) return res.status(409).json({ code: 'not_finished', error: `This round ends on ${r.end_date}, so scores can still change.` });
+  const st = await roundStandings(r.season_id, r);
+  if (!st.length) return res.status(400).json({ error: 'Nobody has any points in this round yet.' });
+  const steps = D.planDraw(st);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    for (const s of steps) {
+      await client.query('INSERT INTO draw_results (round_id, place, participant_id, score, method, candidates, winner_index, voucher_code) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+        [r.id, s.place, s.participantId, s.score, s.method, JSON.stringify(s.candidates), s.winnerIndex, D.makeCode()]);
+    }
+    await client.query("UPDATE rounds SET status='drawn', drawn_at=now() WHERE id=$1", [r.id]);
+    await client.query('COMMIT');
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+  res.json({ ok: true, places: steps.length, wheels: steps.filter(s => s.method === 'wheel').length });
+}));
+admin.post('/rounds/:id/reset-draw', wrap(async (req, res) => {
+  const r = await getRound(Number(req.params.id));
+  if (!r) return res.status(404).json({ error: 'Not found' });
+  if ((req.body || {}).confirm !== 'RESET') return res.status(400).json({ error: 'Type RESET to confirm' });
+  await pool.query('DELETE FROM draw_results WHERE round_id=$1', [r.id]);
+  await pool.query("UPDATE rounds SET status='open', drawn_at=NULL WHERE id=$1", [r.id]);
+  res.json({ ok: true });
+}));
+admin.put('/rounds/:id/results/:place/redeemed', wrap(async (req, res) => {
+  const on = !!(req.body || {}).redeemed;
+  await pool.query('UPDATE draw_results SET redeemed_at = CASE WHEN $1::boolean THEN now() ELSE NULL END WHERE round_id=$2 AND place=$3', [on, Number(req.params.id), Number(req.params.place)]);
+  res.json({ ok: true });
+}));
+
 // ---------- static + errors ----------
 app.get('/healthz', (req, res) => res.send('ok'));
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
+app.use(express.static(path.join(__dirname, 'public'), {
+  setHeaders: (res, file) => { // pages/scripts are always re-checked, so updates show immediately; fonts may be cached
+    res.setHeader('Cache-Control', /\.(woff2?|ttf)$/.test(file) ? 'public, max-age=86400' : 'no-cache');
+  },
+}));
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 app.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) return res.status(400).json({ error: 'File too large (max 6 MB)' });
