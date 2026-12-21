@@ -12,8 +12,8 @@
     submit: 'ޖަވާބު ހުށަހަޅާ', done: 'ޖަވާބު ހުށަހެޅުނު', score: 'ތިބާގެ ނަތީޖާ', outOf: 'ގެ ތެރެއިން', pts: 'ޕޮއިންޓް',
     rounds: 'ބައިވެރިވި ރައުންޑު', hint: 'ހިންޓް', salawath: 'ޞަލަވާތް', tap: 'ޞައްލަ اللَّه ޢަލައިހި ވަސައްލަމް', unlock: 'ހިންޓް ހުޅުވާ',
     pickName: 'ފުރަތަމަ ނަން ހޮވާ', loading: 'ލޯޑުވަނީ...', wrong: 'ރަނގަޅު ނޫން', right: 'ރަނގަޅު', day: 'ރަމަޟާނުގެ',
-    noPrev: 'އަދި ކުރިއަށް ދިޔަ ސުވާލެއް ނެތެވެ.', noLb: 'އަދި ބައިވެރިން ނެތެވެ.', confirmSend: 'ހުރިހާ ޖަވާބު ހުށަހަޅަންވީ ހެއްޔެވެ؟ ހުށަހެޅުމަށްފަހު ބަދަލުކުރެވޭކަށް ނުވާނެއެވެ.',
-    level: { easy: 'ސަރަލަ', moderate: 'މެދުމިން', difficult: 'ދަތި', very_hard: 'ވަރަށް ދަތި', expert: 'އެކްސްޕާޓް', championship: 'ޗެމްޕިއަންޝިޕް' },
+    noPrev: 'ކުރީގެ ސުވާލެއް ނެތް.', noLb: 'އަދި ބައިވެރިން ނެތެވެ.', confirmSend: 'ހުރިހާ ޖަވާބު ހުށަހަޅަންވީ ހެއްޔެވެ؟ ހުށަހެޅުމަށްފަހު ބަދަލެއް ނުކުރެވެނޭ.',
+    level: { easy: 'ފަސޭހަ', moderate: 'އުނދަގޫ', difficult: 'ކުޑަކޮށް އުނދަގޫ', very_hard: 'ވަރަށް އުދަނގޫ', expert: 'އެކްސްޕާޓް', championship: 'ޗެމްޕިއަންޝިޕް' },
     mcq: 'ހަތަރު ޖަވާބުން ރަނގަޅު ޖަވާބު ހޮވާ', direct: 'ޖަވާބު ލިޔުއްވާ',
   };
   let cfg = null, me = null, counts = {}, answers = {};
@@ -82,7 +82,7 @@
         el('div', { class: 'badge' }, T.done),
         el('div', { class: 'big' }, `${dv(q.score)} / ${dv(q.max)}`),
         el('div', {}, `${T.score}: ${dv(q.score)} ${T.pts}`),
-        el('div', { class: 'note' }, 'މިއަދުގެ ޖަވާބު ހުށަހެޅިއްޖެއެވެ. މޮޅު! ލީޑަރބޯޑު ބައްލަވާލައްވާ.')));
+        el('div', { class: 'note' }, 'މިއަދުގެ ޖަވާބު ހުށަހެޅިއްޖެއެވެ. ޔޫ ހާދަ މޮޅޭ! ލީޑަރބޯޑު ބައްލަވާލައްވާ.')));
       return;
     }
     answers = {};
@@ -157,7 +157,7 @@
       rows.forEach(r => ul.append(el('li', { class: r.rank <= 3 ? 'r' + r.rank : '' },
         el('div', { class: 'rk' }, dv(r.rank)), el('div', { class: 'nm' }, r.name, el('div', { class: 'rd' }, `${T.rounds}: ${dv(r.rounds)}`)),
         el('div', { class: 'pt' }, dv(r.total)))));
-      $('#lbNote').textContent = 'ލީޑަރބޯޑު އަމިއްލައަށް އާވެއެވެ.';
+      $('#lbNote').textContent = 'ލީޑަރބޯޑު އަމިއްލައަށް އާވާނެއެވެ.';
     } catch (e) { ul.append(el('li', {}, e.message)); }
   }
   async function loadPrev() {
