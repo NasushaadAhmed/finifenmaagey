@@ -65,9 +65,9 @@
     ctx.strokeStyle = GOLD2; ctx.lineWidth = 6; rr(px, py, sz, sz, 28); ctx.stroke();
     if (v.title) text(v.title, px + sz / 2, py + sz + 36, 32, '#fff', { maxW: sz + 40, weight: 400 });
   }
-  text('މި ވައުޗަރު ލިބިގެންވަނީ', bodyX, y + 225, 44, '#cfe3dc', { weight: 400, maxW: bodyW });
+  text('މި ވައުޗަރު ލިބުނީ', bodyX, y + 225, 44, '#cfe3dc', { weight: 400, maxW: bodyW });
   text(v.name, bodyX, y + 315, 110, '#ffffff', { maxW: bodyW });
-  const placeTxt = `${v.roundName} · ${v.place} ވަނަ ތަން`;
+  const placeTxt = `${v.roundName} · ${v.place} ވަނަ އަށް`;
   text(placeTxt, bodyX, y + 395, 48, GOLD, { maxW: bodyW });
   const pw = 620, ph = 140, pxx = bodyX - pw / 2, pyy = y + 440;
   const pg = ctx.createLinearGradient(pxx, pyy, pxx + pw, pyy + ph); pg.addColorStop(0, '#12a37a'); pg.addColorStop(1, '#0b6b4d');
@@ -80,8 +80,8 @@
   text(v.code, W / 2, H - 177, 50, GOLD, { family: '"Courier New", ui-monospace, monospace', dir: 'ltr', maxW: 600 });
   const d = new Date(v.drawnAt); const ds = isNaN(d) ? '' : d.toLocaleDateString('en-GB', { timeZone: 'Indian/Maldives', day: '2-digit', month: 'short', year: 'numeric' });
   text(ds, 200, H - 177, 34, '#cfe3dc', { family: LATIN, dir: 'ltr', weight: 400, maxW: 280 });
-  text('މިއީ ޖާއިޒާ ވައުޗަރެކެވެ. ހަމަ ފައިސާ (ލީގަލް ޓެންޑަރ) ނޫނެވެ.', W / 2, H - 118, 32, '#b8cbd9', { weight: 400, maxW: 1300 });
-  text('Prize voucher - not legal tender. Redeemable only with the organiser.', W / 2, H - 78, 24, '#8fa7bb', { family: LATIN, dir: 'ltr', weight: 400, maxW: 1300 });
+  text('ސާބަހޭ.', W / 2, H - 118, 32, '#b8cbd9', { weight: 400, maxW: 1300 });
+  text('Conragulations!.', W / 2, H - 78, 24, '#8fa7bb', { family: LATIN, dir: 'ltr', weight: 400, maxW: 1300 });
   if (v.redeemed) {
     ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(-0.25); ctx.globalAlpha = 0.85; ctx.strokeStyle = '#ff6b5e'; ctx.lineWidth = 12; rr(-360, -90, 720, 180, 24); ctx.stroke();
     text('REDEEMED · ބޭނުންކޮށްފި', 0, 0, 64, '#ff6b5e', { family: LATIN, dir: 'ltr' }); ctx.restore();
