@@ -4,8 +4,8 @@
   const T = {
     submit: 'ޖަވާބު ހުށަހަޅާ', done: 'ޖަވާބު ހުށަހެޅުނު', score: 'ތިބާގެ ނަތީޖާ', pts: 'ޕޮއިންޓް',
     rounds: 'ބައިވެރިވި ރައުންޑު', hint: 'ހިންޓް', salawath: 'ޞަލަވާތް', tap: 'ޞައްލަ اللَّه ޢަލައިހި ވަސައްލަމް', unlock: 'ހިންޓް ހުޅުވާ',
-    loading: 'ލޯޑުވަނީ...', day: 'ރަމަޟާނުގެ', noPrev: 'އަދި ކުރިއަށް ދިޔަ ސުވާލެއް ނެތެވެ.', noLb: 'އަދި ބައިވެރިން ނެތެވެ.',
-    confirmSend: 'ހުރިހާ ޖަވާބު ހުށަހަޅަންވީ ހެއްޔެވެ؟ ހުށަހެޅުމަށްފަހު ބަދަލުކުރެވޭކަށް ނުވާނެއެވެ.',
+    loading: 'ލޯޑުވަނީ...', day: 'ރަމަޟާނުގެ', noPrev: 'ކުރީގެ ސުވާލެއް ފެންނާކަ ނެތް .', noLb: 'އަދި ބައިވެރިން ނެތެވެ.',
+    confirmSend: 'ހުރިހާ ޖަވާބު ހުށަހަޅަންވީ ހެއްޔެވެ؟ ހުށައެޅުމަށް ފަހު ބަދަލުނުކުރެވޭނެ.',
     level: { easy: 'ފަސޭހަ', moderate: 'ކުޑަކޮށް އުނދަގޫ', difficult: 'އުނދަގޫ', very_hard: 'ވަރަށް އުނދަގޫ', expert: 'އެކްސްޕާޓް', championship: 'ޗެމްޕިއަންޝިޕް' },
     direct: 'ޖަވާބު ލިޔުއްވާ', overall: 'ޖުމްލަ (މުޅި ރަމަޟާން)', pinSaved: 'ޕިން ބަދަލުވެއްޖެ.', pickName: 'ނަން ހޮވާ', typePin: 'ޕިން ޖަހާ',
     place: n => `${n} ވަނަ`, prizesTitle: 'ޖާއިޒާތައް', winners: 'ކާމިޔާބުވި މީހުން', watch: '🎡 ގުރު އަތު ލުން ބަލާ', myWins: 'ޔޫއަށް ލިބިނު ހަދިޔާތަށް 🎉',
@@ -80,7 +80,7 @@
     if (!q.available) { area.append(el('div', { class: 'card center' }, q.message)); return; }
     if (q.submitted) {
       area.append(el('div', { class: 'card center' }, el('div', { class: 'badge' }, T.done), el('div', { class: 'big' }, `${dv(q.score)} / ${dv(q.max)}`),
-        el('div', {}, `${T.score}: ${dv(q.score)} ${T.pts}`), el('div', { class: 'note' }, 'މިއަދުގެ ޖަވާބު ހުށަހެޅިއްޖެއެވެ. މޮޅު! ލީޑަރބޯޑު ބައްލަވާލައްވާ.')));
+        el('div', {}, `${T.score}: ${dv(q.score)} ${T.pts}`), el('div', { class: 'note' }, 'މިއަދުގެ ޖަވާބު ހުށަހެޅިއްޖެއެވެ. ގަދައޭ ބުނި! ލީޑަރބޯޑު ބައްލަވާލައްވާ.')));
       return;
     }
     answers = {};
@@ -92,7 +92,7 @@
     const upd = () => { cntEl.textContent = `${dv(cnt)}/${dv(target)}`; barI.style.width = Math.min(100, cnt / target * 100) + '%'; document.querySelectorAll('.unlockBtn').forEach(b => { b.disabled = cnt < target; }); };
     tap.addEventListener('click', () => { cnt++; try { localStorage.setItem(key, cnt); } catch (e) {} upd(); if (navigator.vibrate) navigator.vibrate(15); });
     if (q.questions.some(x => x.hasHint)) {
-      card.append(el('div', { class: 'tasbih' }, tap, el('div', {}, el('div', {}, T.tap), el('div', { class: 'note' }, `ޞަލަވާތް ${dv(target)} ފަހަރު ކިޔައިގެން ހިންޓް ހުޅުވޭނެއެވެ. (ޕޮއިންޓް ކެނޑޭކަށް ނުވެއެވެ)`)), cntEl), bar);
+      card.append(el('div', { class: 'tasbih' }, tap, el('div', {}, el('div', {}, T.tap), el('div', { class: 'note' }, `ޞަލަވާތް ${dv(target)} ފަހަރު ކިޔައިގެން ހިންޓް ހުޅުވޭނެއެވެ. (ޕޮއިންޓް ނުކެނޑޭނެ)`)), cntEl), bar);
     }
     q.questions.forEach(x => {
       const box = el('div', { class: 'q' });
