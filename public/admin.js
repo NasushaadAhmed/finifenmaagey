@@ -1,5 +1,13 @@
 (function () {
   const $ = s => document.querySelector(s);
+  // apply the uploaded Faruma font to the admin page too
+  fetch('/api/config').then(r => r.json()).then(c => {
+    if (!c || !c.fontUrl) return;
+    const fmt = c.fontMime === 'font/woff2' ? 'woff2' : c.fontMime === 'font/woff' ? 'woff' : 'truetype';
+    const st = document.createElement('style');
+    st.textContent = '@font-face{font-family:"FarumaCustom";src:url(' + c.fontUrl + ') format("' + fmt + '");font-display:swap}';
+    document.head.append(st);
+  }).catch(() => {});
   const el = (tag, attrs, ...kids) => {
     const e = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs || {})) {
