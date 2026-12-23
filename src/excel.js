@@ -24,8 +24,8 @@ async function buildTemplate() {
   [
     'HOW TO FILL THIS TEMPLATE',
     '1. One row = one question. Keep the header row (row 1) as it is.',
-    '2. Quiz Date: write as YYYY-MM-DD (example 2027-02-18). All questions of one day use the same date.',
-    '3. Question Number: 1, 2, 3 ... with no gaps for each date.',
+    '2. Quiz Date: write as YYYY-MM-DD (example 2027-02-18); 2027.02.18 also works. An empty date uses the date of the row above.',
+    '3. Question Number: optional. Questions are numbered 1, 2, 3 ... automatically for each date, in the order of the rows.',
     '4. Question Type: MCQ (multiple choice) or Direct (typed answer).',
     '5. MCQ: fill Option A..D (at least A and B). Correct Answer = the letter A, B, C or D.',
     '6. Direct: leave options empty. Correct Answer = the answer text. Accepted Alternative Answers = other accepted spellings, separated by | (vertical bar).',
@@ -48,6 +48,13 @@ function cellText(v) {
     if (v.result !== undefined) return String(v.result).trim();
   }
   return String(v).trim();
+}
+
+// accepts 2027-02-08, 2027.02.08, 2027/2/8, 2027 02 08 -> 2027-02-08
+function normDate(t) {
+  const m = /^(\d{4})\s*[-./\s]\s*(\d{1,2})\s*[-./\s]\s*(\d{1,2})$/.exec(String(t || '').trim());
+  if (!m) return String(t || '').trim();
+  return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
 }
 
 function normType(t) {
@@ -82,6 +89,8 @@ async function parseWorkbook(buffer, rdStart) {
 
   const today = mvToday();
   const rows = [];
+  let lastDate = '';
+  const filled = [];
   ws.eachRow((row, n) => {
     if (n === 1) return;
     const g = (k) => (colOf[k] ? cellText(row.getCell(colOf[k]).value) : '');
@@ -91,11 +100,16 @@ async function parseWorkbook(buffer, rdStart) {
     r.rowNo = n;
     const errs = [];
 
-    if (!isValidDate(r.date)) errs.push('Quiz Date must look like 2027-02-18');
+    r.date = normDate(r.date);
+    if (!r.date && lastDate) {
+      r.date = lastDate; // empty date = same day as the row above
+      filled.push(n);
+    }
+    if (isValidDate(r.date)) lastDate = r.date;
+    if (!isValidDate(r.date)) errs.push('Quiz Date must look like 2027-02-18' + (r.date ? ` (found "${r.date}")` : ''));
     else if (r.date < today) errs.push('Quiz Date is in the past');
-    const qn = Number(r.qnum);
-    if (!Number.isInteger(qn) || qn < 1 || qn > 50) errs.push('Question Number must be a whole number 1-50');
-    r.qnum = qn;
+    r.origQ = Number(r.qnum);
+    r.qnum = 0; // numbered automatically per day below
     if (!r.text) errs.push('Question text is empty');
     const type = normType(r.type);
     if (!type) errs.push('Question Type must be MCQ or Direct');
@@ -133,14 +147,15 @@ async function parseWorkbook(buffer, rdStart) {
   rows.forEach(r => { if (isValidDate(r.date)) (byDate[r.date] = byDate[r.date] || []).push(r); });
   const days = [];
   for (const [date, list] of Object.entries(byDate).sort()) {
-    const nums = list.map(r => r.qnum).filter(Number.isInteger);
-    const seen = new Set();
-    nums.forEach(x => { if (seen.has(x)) errors.push(`${date}: Question Number ${x} appears more than once`); seen.add(x); });
-    const max = Math.max(...nums);
-    for (let i = 1; i <= max; i++) if (!seen.has(i)) errors.push(`${date}: Question ${i} is missing (numbers must run 1 to ${max} with no gaps)`);
+    // questions are numbered 1,2,3... automatically in the order of the rows
+    let changed = false;
+    list.forEach((r, i) => { if (r.origQ !== i + 1) changed = true; r.qnum = i + 1; });
+    if (changed) warnings.push(`${date}: questions were numbered 1 to ${list.length} automatically (in row order)`);
+    if (list.length > 50) errors.push(`${date}: more than 50 questions in one day`);
     if (list.length < 3) warnings.push(`${date}: only ${list.length} question(s)`);
     days.push({ date, count: list.length, points: list.reduce((s, r) => s + (r.points || 0), 0) });
   }
+  if (filled.length) warnings.push(`Rows ${filled.length > 8 ? filled.slice(0, 8).join(', ') + ' ...' : filled.join(', ')}: empty date, used the date of the row above`);
   return { rows, errors, warnings, days };
 }
 
