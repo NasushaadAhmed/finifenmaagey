@@ -122,3 +122,14 @@ input.pin{letter-spacing:.6em;text-align:center;font-size:1.5rem}
 #confetti{position:fixed;inset:0;pointer-events:none;z-index:50}
 .voucherWrap canvas{width:100%;height:auto;border-radius:18px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
 @media print{body{background:#fff}.noprint{display:none!important}.voucherWrap canvas{box-shadow:none}}
+
+/* funny result + lucky second chance */
+.marks{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0}
+.mark{padding:2px 10px;border-radius:999px;font-weight:700;border:1px solid var(--line,#ffffff33)}
+.mark.yes{background:#0f7a5a33;color:#7fe3bd}.mark.no{background:#b0393933;color:#ffb3b3}
+.fun{font-size:1.15rem;margin:10px 0;line-height:2}
+.secondChance{border:1.5px dashed var(--gold,#e6c35c);background:linear-gradient(135deg,#e6c35c18,#0f7a5a18)}
+.secondChance h3{margin-top:0}
+.scPick{display:block;width:100%;text-align:right;margin:6px 0;padding:10px 12px;border-radius:12px;border:1px solid #ffffff33;background:#ffffff0d;color:inherit;font:inherit;cursor:pointer}
+.scPick.sel{border-color:var(--gold,#e6c35c);background:#e6c35c22}
+.scForm{margin:10px 0}

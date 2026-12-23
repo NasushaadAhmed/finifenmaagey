@@ -4,13 +4,29 @@
   const T = {
     submit: 'ޖަވާބު ހުށަހަޅާ', done: 'ޖަވާބު ހުށަހެޅުނު', score: 'ތިބާގެ ނަތީޖާ', pts: 'ޕޮއިންޓް',
     rounds: 'ބައިވެރިވި ރައުންޑު', hint: 'ހިންޓް', salawath: 'ޞަލަވާތް', tap: 'ޞައްލަ اللَّه ޢަލައިހި ވަސައްލަމް', unlock: 'ހިންޓް ހުޅުވާ',
-    loading: 'ލޯޑުވަނީ...', day: 'ރަމަޟާނުގެ', noPrev: 'ކުރީގެ ސުވާލެއް ފެންނާކަ ނެތް .', noLb: 'އަދި ބައިވެރިން ނެތެވެ.',
-    confirmSend: 'ހުރިހާ ޖަވާބު ހުށަހަޅަންވީ ހެއްޔެވެ؟ ހުށައެޅުމަށް ފަހު ބަދަލުނުކުރެވޭނެ.',
-    level: { easy: 'ފަސޭހަ', moderate: 'ކުޑަކޮށް އުނދަގޫ', difficult: 'އުނދަގޫ', very_hard: 'ވަރަށް އުނދަގޫ', expert: 'އެކްސްޕާޓް', championship: 'ޗެމްޕިއަންޝިޕް' },
+    loading: 'ލޯޑުވަނީ...', day: 'ރަމަޟާނުގެ', noPrev: 'އަދި ކުރިއަށް ދިޔަ ސުވާލެއް ނެތެވެ.', noLb: 'އަދި ބައިވެރިން ނެތެވެ.',
+    confirmSend: 'ހުރިހާ ޖަވާބު ހުށަހަޅަންވީ ހެއްޔެވެ؟ ހުށަހެޅުމަށްފަހު ބަދަލުކުރެވޭކަށް ނުވާނެއެވެ.',
+    level: { easy: 'ސަރަލަ', moderate: 'މެދުމިން', difficult: 'ދަތި', very_hard: 'ވަރަށް ދަތި', expert: 'އެކްސްޕާޓް', championship: 'ޗެމްޕިއަންޝިޕް' },
     direct: 'ޖަވާބު ލިޔުއްވާ', overall: 'ޖުމްލަ (މުޅި ރަމަޟާން)', pinSaved: 'ޕިން ބަދަލުވެއްޖެ.', pickName: 'ނަން ހޮވާ', typePin: 'ޕިން ޖަހާ',
-    place: n => `${n} ވަނަ`, prizesTitle: 'ހަދިޔާތައް', winners: 'ކާމިޔާބުވި މީހުން', watch: '🎡 ގުރު އަތު ލުން ބަލާ', myWins: 'ޔޫއަށް ލިބުނު ހަދިޔާތަށް 🎉',
-    voucher: 'ވައުޗަރު ބަލާ / ޑައުންލޯޑު', noRounds: 'އަދި ހަދިޔާއެއް ނެތް .', redeemed: 'ބޭނުންކޮށްފި', drawSoon: 'ގުރު އަތު ހޮވާނީ ހަފްތާ ނިމުމުން',
-    tie: 'ގުރު އަތު ލައިގެން ހޮވާނީ',
+    place: n => `${n} ވަނަ`, prizesTitle: 'ޖާއިޒާތައް', winners: 'ކާމިޔާބުވި މީހުން', watch: '🎡 ޑރޯ ބަލާ', myWins: 'ތިބާ ކާމިޔާބުވި ޖާއިޒާ 🎉',
+    voucher: 'ވައުޗަރު ބަލާ / ޑައުންލޯޑު', noRounds: 'އަދި ޖާއިޒާ ހަދައިފައެއް ނެތެވެ.', redeemed: 'ބޭނުންކޮށްފި', drawSoon: 'ޑރޯ ކުރެވެނީ ހަފްތާ ނިމުމުން',
+    tie: 'ވަކި ކުރެވުނީ ސްޕިން ވީލް އިން',
+  };
+  // ---- funny messages (edit the Dhivehi text freely; one is picked at random) ----
+  const FUN = {
+    perfect: ['މާޝާﷲ! ހުރިހާ ޖަވާބެއް ރަނގަޅު! ތިބާގެ ބުއްދިއަށް ސަލާމް 🌟', 'ސަތޭކައިން ސަތޭކަ! މިއަދު ތިބާ އުޅެނީ ފުލް ސްޕީޑުގައި 🚀', 'ވަރަށް މޮޅު! ލީޑަރބޯޑުގައި ތިބާގެ ނަން ވިދާލާނެ ✨'],
+    good: ['ރަނގަޅު! މާދަމާ އަދި ބޮޑަށް! 💪', 'ގާތްވެއްޖެ! އެއް ފިޔަވަޅުގެ ދުރުމިނެވެ 😄', 'ކޮޅުން ހިނގާށެވެ، މާދަމާ ފުރިހަމަ ނަތީޖާއެއް ލިބޭނެ 🌙'],
+    low: ['އަޅެ! މިއަދު ސުވާލުތައް ވަރަށް ދަތިއެވެ، މާދަމާ ތިބާގެ ދުވަހު! 😅', 'ކަންބޮޑު ނުވާށެވެ! ކޮންމެ މޮޅު މީހަކުވެސް ބައެއް ފަހަރު ގޯހެއް ހަދައެވެ 😉', 'ކޮންމެ ރަނގަޅު ޖަވާބަކީވެސް ފުރަތަމަ ގޯހެއްގެ ފަހުން އަންނަ ކަމެކެވެ 🤭'],
+    zero: ['މިއަދު އެއްވެސް ޖަވާބެއް ރަނގަޅެއް ނުވެއެވެ. ނަމަވެސް ބައިވެރިވިކަން މޮޅެވެ، މާދަމާ އަލުން! 🤗', 'ހާދަ ދަތި ދުވަހެކޭ! ނަމަވެސް މާދަމާ އަލުން މަސައްކަތް ކުރަމާ 💫'],
+    chanceWin: ['🎉 މާޝާﷲ! ދެވަނަ ފުރުޞަތުން ރަނގަޅު ޖަވާބު ދެއްވިއެވެ!', '🥳 ލަކީ ފުރުޞަތު ބޭނުންކޮށްލިއެވެ! ޕޮއިންޓް ލިބިއްޖެ!'],
+    chanceLose: ['😅 މިފަހަރުވެސް ގޯހެވެ، ނަމަވެސް ބާރު ނުދޫކުރައްވާށެވެ!', '🤭 އަދި ކުޑަކޮށް ގާތްވީއެވެ! މާދަމާ އަލުން ބަލާލަމާ.'],
+  };
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const funFor = (score, max) => pick(score >= max ? FUN.perfect : score === 0 ? FUN.zero : score / max >= 0.5 ? FUN.good : FUN.low);
+  const SC = {
+    title: '🎁 ތިބާއަށް ލިބުނު ލަކީ ދެވަނަ ފުރުޞަތު!',
+    body: 'ގޯސްވި ސުވާލަކަށް އަލުން ޖަވާބު ދެވިދާނެއެވެ. އެއީ މުޅި ރަމަޟާނުގައި ކޮންމެ މީހަކަށް އެއް ފަހަރު ލިބޭ ފުރުޞަތެކެވެ. ރަނގަޅު ނަމަ ޕޮއިންޓްގެ ދެބައި ލިބޭނެއެވެ.',
+    pick: 'ގޯސްވި ސުވާލުތަކުން އެއް ސުވާލު ހޮވާ:', send: 'ދެވަނަ ޖަވާބު ހުށަހަޅާ', yourAns: 'ތިބާގެ ޖަވާބު', usedBox: 'ދެވަނަ ފުރުޞަތު ބޭނުންކޮށްފިއެވެ.',
   };
   let cfg = null, me = null, answers = {};
   const api = async (p, o) => { try { return await rawApi(p, o); } catch (e) { if (e.login) showLogin(); throw e; } };
@@ -79,8 +95,41 @@
     area.textContent = '';
     if (!q.available) { area.append(el('div', { class: 'card center' }, q.message)); return; }
     if (q.submitted) {
+      const sorted = (q.results || []).slice().sort((a, b) => (a.qnum || 0) - (b.qnum || 0));
+      const marks = el('div', { class: 'marks' }, sorted.map(r => el('span', { class: 'mark ' + (r.correct ? 'yes' : 'no') }, `${dv(r.qnum || '')} ${r.correct ? '✓' : '✗'}`)));
+      const funBox = el('div', { class: 'fun' }, funFor(q.score, q.max));
       area.append(el('div', { class: 'card center' }, el('div', { class: 'badge' }, T.done), el('div', { class: 'big' }, `${dv(q.score)} / ${dv(q.max)}`),
-        el('div', {}, `${T.score}: ${dv(q.score)} ${T.pts}`), el('div', { class: 'note' }, 'މިއަދުގެ ޖަވާބު ހުށަހެޅިއްޖެއެވެ. ގަދައޭ ބުނި! ލީޑަރބޯޑު ބައްލަވާލައްވާ.')));
+        el('div', {}, `${T.score}: ${dv(q.score)} ${T.pts}`), marks, funBox, el('div', { class: 'note' }, 'މިއަދުގެ ޖަވާބު ހުށަހެޅިއްޖެއެވެ. މޮޅު! ލީޑަރބޯޑު ބައްލަވާލައްވާ.')));
+      const sc = q.secondChance;
+      if (sc && sc.state === 'available') {
+        let chosen = null, ans = '';
+        const box = el('div', { class: 'card secondChance' }, el('h3', {}, SC.title), el('p', {}, SC.body), el('p', { class: 'note' }, SC.pick));
+        const form = el('div', { class: 'scForm' }), err = el('div', { class: 'msg err hide' });
+        const send = el('button', { class: 'btn gold full', type: 'button', disabled: 'disabled' }, SC.send);
+        const upd = () => { send.disabled = !(chosen && ans.trim()); };
+        sc.questions.forEach(x => {
+          const b = el('button', { class: 'scPick', type: 'button' }, `${dv(x.qnum)}. ${x.text}`);
+          b.addEventListener('click', () => {
+            chosen = x; ans = ''; upd();
+            box.querySelectorAll('.scPick').forEach(k => k.classList.toggle('sel', k === b));
+            form.textContent = '';
+            if (x.type === 'mcq') {
+              x.options.forEach(o => { const inp = el('input', { type: 'radio', name: 'sc' + x.id, value: o.key }); const lab = el('label', { class: 'opt' }, inp, el('span', {}, o.text)); inp.addEventListener('change', () => { ans = o.key; upd(); form.querySelectorAll('.opt').forEach(l => l.classList.remove('sel')); lab.classList.add('sel'); }); form.append(lab); });
+            } else {
+              const inp = el('input', { type: 'text', autocomplete: 'off', placeholder: T.direct, dir: 'rtl', lang: 'dv' }); inp.addEventListener('input', () => { ans = inp.value; upd(); }); form.append(inp);
+            }
+          });
+          box.append(b);
+        });
+        send.addEventListener('click', async () => {
+          if (!chosen) return; err.classList.add('hide'); send.disabled = true;
+          try { const r = await api('/api/retry', { json: { questionId: chosen.id, answer: ans } }); alert(pick(r.correct ? FUN.chanceWin : FUN.chanceLose)); loadQuiz(); }
+          catch (e) { err.textContent = e.message; err.classList.remove('hide'); upd(); }
+        });
+        box.append(form, err, send); area.append(box);
+      } else if (sc && sc.state === 'used') {
+        area.append(el('div', { class: 'card center note' }, SC.usedBox + ' ' + (sc.correct ? '🎉' : '😅')));
+      }
       return;
     }
     answers = {};
@@ -92,7 +141,7 @@
     const upd = () => { cntEl.textContent = `${dv(cnt)}/${dv(target)}`; barI.style.width = Math.min(100, cnt / target * 100) + '%'; document.querySelectorAll('.unlockBtn').forEach(b => { b.disabled = cnt < target; }); };
     tap.addEventListener('click', () => { cnt++; try { localStorage.setItem(key, cnt); } catch (e) {} upd(); if (navigator.vibrate) navigator.vibrate(15); });
     if (q.questions.some(x => x.hasHint)) {
-      card.append(el('div', { class: 'tasbih' }, tap, el('div', {}, el('div', {}, T.tap), el('div', { class: 'note' }, `ޞަލަވާތް ${dv(target)} ފަހަރު ކިޔައިގެން ހިންޓް ހުޅުވޭނެއެވެ. (ޕޮއިންޓް ނުކެނޑޭނެ)`)), cntEl), bar);
+      card.append(el('div', { class: 'tasbih' }, tap, el('div', {}, el('div', {}, T.tap), el('div', { class: 'note' }, `ޞަލަވާތް ${dv(target)} ފަހަރު ކިޔައިގެން ހިންޓް ހުޅުވޭނެއެވެ. (ޕޮއިންޓް ކެނޑޭކަށް ނުވެއެވެ)`)), cntEl), bar);
     }
     q.questions.forEach(x => {
       const box = el('div', { class: 'q' });
