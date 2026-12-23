@@ -144,6 +144,19 @@ CREATE TABLE IF NOT EXISTS draw_results (
   redeemed_at TIMESTAMPTZ,
   PRIMARY KEY (round_id, place)
 );
+ALTER TABLE answers ADD COLUMN IF NOT EXISTS second_chance BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE TABLE IF NOT EXISTS second_chances (
+  id SERIAL PRIMARY KEY,
+  season_id INT NOT NULL REFERENCES seasons(id),
+  participant_id INT NOT NULL REFERENCES participants(id),
+  lucky_date DATE NOT NULL,
+  granted_submission_id INT REFERENCES submissions(id) ON DELETE SET NULL,
+  granted_at TIMESTAMPTZ,
+  used_at TIMESTAMPTZ,
+  used_question_id INT,
+  used_correct BOOLEAN,
+  UNIQUE (season_id, participant_id)
+);
 `;
 
 async function init() {
