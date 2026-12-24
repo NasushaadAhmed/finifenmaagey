@@ -8,9 +8,9 @@
     confirmSend: 'ޔަޤީންތަ؟ ފޮނުވާލުމަށްފަހު ފަހުން ބަދަލެއް ނުކުރެވޭނެ އިނގޭ',
     level: { easy: 'ފަސޭހަ', moderate: 'އުނދަގޫ', difficult: 'ކުޑަކޮށް އުނދަގޫ', very_hard: 'ވަރަށް އުނދަގޫ', expert: 'އެކްސްޕާޓް', championship: 'ޗެމްޕިއަންޝިޕް' },
     direct: 'ޖަވާބު ލިޔުއްވާ', overall: 'ޖުމްލަ (މުޅި ރަމަޟާން)', pinSaved: 'ޕިން ބަދަލުވެއްޖެ.', pickName: 'ނަން ހޮވާ', typePin: 'ޕިން ޖަހާ',
-    place: n => `${n} ވަނަ`, prizesTitle: 'ޖާއިޒާތައް', winners: 'ކާމިޔާބުވި މީހުން', watch: '🎡 ޑރޯ ބަލާ', myWins: 'ތިބާ ކާމިޔާބުވި ޖާއިޒާ 🎉',
-    voucher: 'ވައުޗަރު ބަލާ / ޑައުންލޯޑު', noRounds: 'އަދި ޖާއިޒާ ހަދައިފައެއް ނެތެވެ.', redeemed: 'ބޭނުންކޮށްފި', drawSoon: 'ޑރޯ ކުރެވެނީ ހަފްތާ ނިމުމުން',
-    tie: 'ވަކި ކުރެވުނީ ސްޕިން ވީލް އިން',
+    place: n => `${n} ވަނަ`, prizesTitle: 'ހަދިޔާތަށް', winners: 'ކާމިޔާބުވި މީހުން', watch: '🎡 ޑރޯ ބަލާ', myWins: 'ތިބާ ގެ ކާމިޔާބީތަށް 🎉',
+    voucher: 'ވައުޗަރު ބަލާ / ޑައުންލޯޑު', noRounds: 'އަދި ހަދިޔާއެއް ނެތް.', redeemed: 'ބޭނުންކޮށްފި', drawSoon: 'ގުރު އަތު ނަގާނީ ހަފްތާ ނިމުމުން',
+    tie: 'ޕޮއިންޓްގެ ގޮތުން އެއްވަރުވާ ބައިވެރިން މެދުގައި ގުރުއަތޔ ނެގޭނެ',
   };
   // ---- funny messages (edit the Dhivehi text freely; one is picked at random) ----
   const FUN = {
@@ -199,7 +199,7 @@
       if (!rows.length) { ul.append(el('li', {}, T.noLb)); return; }
       rows.forEach(r => ul.append(el('li', { class: r.rank <= 3 && r.total > 0 ? 'r' + r.rank : '' },
         el('div', { class: 'rk' }, dv(r.rank)), el('div', { class: 'nm' }, r.name, el('div', { class: 'rd' }, `${T.rounds}: ${dv(r.rounds)}`)), el('div', { class: 'pt' }, dv(r.total)))));
-      $('#lbNote').textContent = 'ލީޑަރބޯޑު އަމިއްލައަށް އާވެއެވެ.';
+      $('#lbNote').textContent = 'ލީޑަރބޯޑު އަމިއްލައަށް އާވާނެ.';
     } catch (e) { ul.append(el('li', {}, e.message)); }
   }
   $('#lbRound').addEventListener('change', loadBoard);
