@@ -80,7 +80,7 @@
   text(v.code, W / 2, H - 177, 50, GOLD, { family: '"Courier New", ui-monospace, monospace', dir: 'ltr', maxW: 600 });
   const d = new Date(v.drawnAt); const ds = isNaN(d) ? '' : d.toLocaleDateString('en-GB', { timeZone: 'Indian/Maldives', day: '2-digit', month: 'short', year: 'numeric' });
   text(ds, 200, H - 177, 34, '#cfe3dc', { family: LATIN, dir: 'ltr', weight: 400, maxW: 280 });
-  text('މިއީ ޖާއިޒާ ވައުޗަރެކެވެ. ހަމަ ފައިސާ (ލީގަލް ޓެންޑަރ) ނޫނެވެ.', W / 2, H - 118, 32, '#b8cbd9', { weight: 400, maxW: 1300 });
+  text('މިއީ ހަމައެކަނި އިނާމު ވައުޗަރެކެވެ؛ ފިހާރައިން ވިޔަފާރިކުރާ އަސްލު ފައިސާއެއް  ނޫނެވެ! 🎟️😉.', W / 2, H - 118, 32, '#b8cbd9', { weight: 400, maxW: 1300 });
   text('Prize voucher - not legal tender. Redeemable only with the organiser.', W / 2, H - 78, 24, '#8fa7bb', { family: LATIN, dir: 'ltr', weight: 400, maxW: 1300 });
   if (v.redeemed) {
     ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(-0.25); ctx.globalAlpha = 0.85; ctx.strokeStyle = '#ff6b5e'; ctx.lineWidth = 12; rr(-360, -90, 720, 180, 24); ctx.stroke();
